@@ -1,65 +1,88 @@
-name: Build and publish Docker images
+
+name: Build and Publish PrepDeploy Docker Images
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   publish:
+    name: Build and Push Docker Images
     runs-on: ubuntu-latest
+
     steps:
-      - name: Check out repository
+      # 1. Checkout Repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # 2. Configure Docker Buildx
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GitHub Container Registry
+      # 3. Login to Docker Hub
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_TOKEN }}
 
-      - name: Prepare image metadata
-        id: meta
+      # 4. Generate Frontend Image Metadata
+      - name: Prepare Frontend Metadata
+        id: meta-frontend
         uses: docker/metadata-action@v5
         with:
-          images: |
-            ghcr.io/${{ github.repository }}-frontend
-            ghcr.io/${{ github.repository }}-backend
+          images: ${{ vars.DOCKER_USERNAME }}/prepdeploy-frontend
           tags: |
             type=raw,value=latest
             type=sha,prefix=
 
-      - name: Build and publish frontend
+      # 5. Generate Backend Image Metadata
+      - name: Prepare Backend Metadata
+        id: meta-backend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ vars.DOCKER_USERNAME }}/prepdeploy-backend
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=
+
+      # 6. Build and Push Frontend Image
+      - name: Build and Publish Frontend
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: true
-          tags: |
-            ghcr.io/${{ github.repository }}-frontend:latest
-            ghcr.io/${{ github.repository }}-frontend:${{ github.sha }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
           build-args: |
             VITE_API_BASE_URL=/api
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
 
-      - name: Build and publish backend
+      # 7. Build and Push Backend Image
+      - name: Build and Publish Backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           push: true
-          tags: |
-            ghcr.io/${{ github.repository }}-backend:latest
-            ghcr.io/${{ github.repository }}-backend:${{ github.sha }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
+
+      # 8. Display Published Images
+      - name: Display Published Images
+        run: |
+          echo "Frontend Image:"
+          echo "${{ vars.DOCKER_USERNAME }}/prepdeploy-frontend:latest"
+
+          echo "Backend Image:"
+          echo "${{ vars.DOCKER_USERNAME }}/prepdeploy-backend:latest"
+
+          echo "Docker images published successfully!"
