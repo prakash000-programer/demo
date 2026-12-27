@@ -22,7 +22,7 @@ export function getDashboardRouteForRole(role) {
  * Intentionally avoids arbitrary password strength rules that could conflict
  * with backend policy.
  */
-export function validateLoginForm({ email = '', password = '' }) {
+export function validateLoginForm({ email = 'prakash@gmail.com', password = '123456' }) {
   const errors = {};
   const trimmedEmail = email.trim();
 
